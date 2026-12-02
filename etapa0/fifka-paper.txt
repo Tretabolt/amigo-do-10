@@ -1,0 +1,1021 @@
+                                              EVERY FRIEND OF 10 HAS AT LEAST ELEVEN DISTINCT PRIME
+                                                                     FACTORS
+
+                                                                                           FILIP FIFKA
+arXiv:2611.28126v1 [math.GM] 18 Nov 2026
+
+
+
+
+                                                  Abstract. A friend of 10 is a positive integer N ̸= 10 such that σ(N )/N = σ(10)/10 = 9/5.
+                                                  Whether one exists is an open problem. Thackeray proved that a friend of 10 has at least
+                                                  10 distinct prime factors. We describe a computer-assisted proof that it has at least 11. The
+                                                  proof is an exhaustive search over sets of primes, carried out by a recursive certifier written in
+                                                  PARI/GP, which extends the open-source project caioross/solitary10. The new ingredients
+                                                  are a split of “almost tight” nodes that avoids enumerating the smallest unknown prime, a
+                                                  treatment of nodes with three or more unknown primes by a saturation dichotomy, a counting
+                                                  rule for unfactored cofactors of cyclotomic values, and the correction of a soundness gap in the
+                                                  earlier closure rule. The certification run for ω = 10 visited 157,210,962 nodes in 11.4 hours
+                                                  on 12 threads. As a consequence, a friend of 10 would be larger than 1038 . Every prime the
+                                                  computation relies on is proved, the largest ones by ECPP certificates distributed with the
+                                                  code, which is available at http://elliptic.group/files/solitary10-gp.tar.bz2.
+
+
+                                                                                       1. Introduction
+                                             For a positive integer n let σ(n) be the sum of its divisors and I(n) = σ(n)/n its abundancy
+                                           index. Two distinct integers are friends if they have the same abundancy index; an integer with
+                                           no friend is solitary. The smallest integer whose status is unknown is 10, with I(10) = 9/5.
+
+                                           Earlier results. Ward [1] showed that a friend N of 10 is an odd square, that its least prime
+                                           factor is 5, that 3 ∤ N and that N has at least 6 distinct prime factors. Thackeray [2] proved
+                                           that N has at least 10 distinct prime factors, using a bound on the exponents of the known
+                                           primes (his Corollary 6 and Proposition 9, which we will extend in this paper). Necessary
+                                           conditions and bounds on the individual prime divisors of N are studied in [3, 5, 6]; [4] treats
+                                           the analogous question for 20. To our knowledge (as of 11 November 2026) no bound beyond
+                                           Thackeray’s has been announced in the literature.
+                                              The project solitary10 [7] is an open-source Python implementation of a recursive certifier
+                                           for the statement “no friend of 10 has exactly k distinct prime factors”. It re-derives Ward’s
+                                           theorems, eliminates k ≤ 8, and documents the node at which the method stops for k = 9. Our
+                                           computational work starts from that code and its documentation, after correcting a closure
+                                           rule that was unsound (see Section 7).
+
+                                           Results. Write ω(N ) for the number of distinct prime factors of N .
+                                           Theorem 1.1. If σ(N )/N = 9/5 and N ̸= 10, then ω(N ) ≥ 11.
+                                           Combined with an exhaustive bounded search (Section 9) this gives:
+                                           Corollary (see Corollary 9.1). Every friend of 10 is larger than 1038 .
+
+                                             Date: 14 November 2026.
+                                                                                                  1
+2                                            FILIP FIFKA
+
+   The proof of Theorem 1.1 consists of the application of mathematical rules described in
+Sections 3–7, each of which removes only configurations that contain no friend of 10, and of a
+computation (Section 8) that applies them until nothing is left for ω(N ) = k, 1 ≤ k ≤ 10.
+   Section 2 fixes the notation and collects the elementary facts used throughout, with proofs.
+Section 3 defines the nodes of the search tree, what it means for a rule to be sound, and proves
+the index lemma, which is the source of every size bound. Section 4 recalls the rules inherited
+from [7]. Sections 5 and 6 state and prove the new rules. Section 7 describes the corrected
+closure rule. Sections 8–10 describe the computations and their verification.
+
+                             2. Notation and elementary facts
+2.1. Notation. Throughout, p, q, r, u and U (with or without indices) denote primes, and ℓ is
+used for the lower bound of a node as defined in Section 3. When ℓ denotes a prime (in the
+budgets of Section 4) we say so explicitly.
+
+    Symbol Meaning
+    σ(n)       sum of the positive divisors of n
+    I(n)       abundancy index σ(n)/n
+    ω(n)       number of distinct prime factors of n
+    vr (x)     exponent of the prime r in the rational number x ̸= 0
+    ordq (p)   multiplicative order of p modulo the prime q ∤ p
+    Φd (x)     d-th cyclotomic polynomial
+    sup(p)     p/(p − 1), the limit of I(pa ) as a → ∞
+    N          a friend of 10: σ(N )/N = 9/5, N ̸=Q10
+    S          the set of prime factors of N ; N = p∈S pap
+    ap         the exponent of p ∈ S in N
+    ⌊x⌋        the largest integer ≤ x
+    (x, y]     the set of integers n with x < n ≤ y (or the primes in it, when listing primes)
+
+For a prime p and a ≥ 1 we write I(pa ) = σ(pa )/pa . Note that sup(p) is defined for every
+integer p ≥ 2 by the same formula, and we use it for integers as well.
+2.2. Facts about the abundancy index.
+Lemma 2.1. Let n, m ≥ 1 and let p ≥ 2 be an integer.
+                 P
+    (i) I(n) = d|n 1/d.
+   (ii) If gcd(n, m) = 1 then I(nm) = I(n)I(m).
+                                                    pa+1 − 1
+  (iii) For a ≥ 1, I(pa ) = 1 + p−1 + · · · + p−a = a        ; it is strictly increasing in a and
+                                                   p (p − 1)
+        strictly smaller than sup(p).
+                                                     1
+  (iv) For a real number B > 1, let sup(B) = 1+          and, by a harmless abuse of notation,
+                                                   B−1
+                     1     1
+        I(B 2 ) = 1+ + 2 ; when B is a prime these agree with the definitions above, and they
+                     B B
+        are only ever evaluated at bounds for primes. Both are strictly decreasing functions of
+        B, and I(B 2 ) < sup(B).
+Proof.
+P
+           (i) PThe map d 7→   P
+                                 n/d is a bijection of the set of divisors of n onto itself, so σ(n) =
+   d|n  d  =       d|n n/d = n   d|n 1/d.P(ii) When gcd(n, m) = 1, every divisor of nm is uniquely a
+product de with d | n, e | m, so f |nm 1/f = d|n 1/d · e|m 1/e. (iii) The divisors of pa are
+                                                      P         P
+
+1, p, . . . , pa ; the closed form is the geometric sum. Each increase of a adds the positive term
+              EVERY FRIEND OF 10 HAS AT LEAST ELEVEN DISTINCT PRIME FACTORS                            3
+
+p−a−1 , and theP
+               infinite sum is 1/(1 − 1/p) = sup(p). (iv) Both expressions decrease as B grows,
+and sup(B) = j≥0 B −j > 1 + 1/B + 1/B 2 .                                                    □
+2.3. Ward’s theorem and its consequences.
+Theorem W (Ward) ([1]). Let N be a friend     of 10. Then N is an odd square, its least prime
+factor is 5, and 3 ∤ N . Equivalently, N = p∈S pap with min(S) = 5 and every ap even and at
+                                          Q
+
+least 2.
+We use Theorem W as an established result. The following consequences are elementary.
+Lemma 2.2 (Product equation, valuations, closure). Let N be a friend of 10. Then
+                                   9    Y
+                                            I pap ,
+                                                 
+(2.1)                                =
+                                   5 p∈S
+                                                                   
+(2.2)       v3 σ(N ) = 2,        v5 σ(N ) = a5 − 1,         vr σ(N ) = ar       (r ∈ S, r ̸= 5),
+and every prime factor of σ(pap ), for every p ∈ S, lies in S ∪ {3}.
+Proof. Equation (2.1) is I(N ) = 9/5 together with Lemma 2.1(ii). From 5σ(N ) = 9N we get
+σ(N ) = 32 · 5−1 · N , and since 3 ∈ / S this gives (2.2). Every prime factor of σ(N ) = 9N/5
+is therefore 3 or a prime of N . Finally σ is multiplicative, so σ(N ) = p∈S σ(pap ), and each
+                                                                         Q
+
+prime factor of a factor σ(pap ) divides σ(N ).                                             □
+2.4. Cyclotomic values. The polynomial identity xn − 1 =
+                                                                    Q
+                                                                         d|n Φd (x) gives, for a prime p
+and a ≥ 1,
+                                          pa+1 − 1       Y
+(2.3)                          σ(pa ) =            =            Φd (p).
+                                            p−1      d|a+1, d>1
+
+For a friend of 10, every ap is even, so ap + 1 is odd and only odd d occur in (2.3). A prime q
+dividing Φd (p) is called primitive if ordq (p) = d.
+Lemma 2.3. Let p be a prime, d ≥ 1, and q ̸= p a prime dividing Φd (p). Then d = ordq (p) · q e
+for some e ≥ 0. In particular: if q is primitive then ≡ 1 (mod d); if q is not primitive then
+q | d; and a prime dividing both Φd (p) and Φd′ (p) with d ̸= d′ divides dd′ .
+Proof. The first statement is a standard property of cyclotomic polynomials (see e.g. [8]). If
+ordq (p) = d then d | q − 1 by Fermat’s little theorem. If e ≥ 1 then q | d. If q divides Φd (p)
+                                                                    ′
+and Φd′ (p) with d ̸= d′ , then d = ordq (p)q e and d′ = ordq (p)q e with e ̸= e′ . Since e, e′ ≥ 0 are
+integers, it follows that max(e, e′ ) ≥ 1 so q divides at least the larger of d, d′ .                □
+Theorem Z (Zsigmondy) ([8]). Let a > b ≥ 1 be coprime integers and n ≥ 1. Then an − bn
+has a prime factor that divides no ak − bk with 1 ≤ k < n (a primitive prime divisor), except in
+the following cases: n = 1 and a − b = 1; n = 2 and a + b is a power of 2; (a, b, n) = (2, 1, 6).
+We use it in the following form.
+Lemma 2.4. Let p ≥ 5 be a prime and d ≥ 3 an integer. Then Φd (p) has a primitive prime
+factor, that is, a prime q with q | Φd (p) and ordq (p) = d.
+Proof. Apply Theorem Z with a = p, b = 1 and n = d; these are coprime and a > b. None of
+the exceptional cases occurs: n = d ≥ 3 excludes the first two, and a = p ≥ 5 excludes (2, 1, 6).
+So pd − 1 has a prime factor q that divides no pk − 1 with 1 ≤ k < d. In particular q ̸= p, since
+p does not divide pd − 1, so ordq (p) is defined.
+4                                            FILIP FIFKA
+
+  From q | pd − 1 we get ordq (p) | d. If ordq (p) = k < d, then q | pk − 1, which is excluded.
+Hence ordq (p) = d.
+  By the identity xn − 1 = k|n Φk (x) used in (2.3), pd − 1 = k|d Φk (p), so the prime q
+                               Q                                      Q
+
+divides Φk (p) for some k | d. If k < d, then Φk (p) divides pk − 1, so q | pk − 1, which is again
+excluded. Hence k = d, and q is a primitive prime factor of Φd (p).                             □
+    By Lemma 2.3, primitive primes for different d are different. Hence:
+Corollary 2.5. For a friend N of 10 and p ∈ S, each divisor d > 1 of ap + 1 provides a prime
+qd ∈ S such that qd ≡ 1 (mod d), and different divisors provide different primes.
+Proof. Lemma 2.4 gives a primitive prime qd of Φd (p); it divides σ(pap ) by (2.3), so qd ∈ S ∪{3}
+by Lemma 2.2; qd ≡ 1 (mod d) with d ≥ 3 excludes qd = 3; and ordqd (p) = d determines d. □
+
+2.5. A lemma on fractions. The following trivial fact is used several times; we state it to
+make the later proofs explicit.
+Lemma 2.6 (Denominator lemma). Let x = A/D with integers A and D ≥ 1 (not necessarily
+in lowest terms). If x > 1 then x ≥ 1 + 1/D.
+Proof. x > 1 means A > D, so A ≥ D + 1.                                                              □
+
+                        3. Nodes, soundness and the index lemma
+3.1. Nodes. The certifier proves, for one value of k at a time, that no friend of 10 has exactly
+k distinct prime factors. It does so by exploring a tree of nodes, each describing a set of possible
+friends.
+Definition 3.1 (Node). A node N = (C, s, ℓ, F, m, M, κ) consists of:
+       • a finite set C of primes (with at least 5 ∈ C), the known primes;
+       • an integer s ≥ 0, the number of unknown primes;
+       • an integer ℓ ≥ 5, the lower bound;
+       • a partial map F on C assigning fixed exponents F (p);
+       • for the primes p ∈ C without a fixed exponent (the free primes), a lower bound m(p) ≥ 2
+         (default 2) and possibly an upper bound M (p);
+       • a constraint κ, which is either empty or one of the constraints defined in Sections 5
+         and 6.
+A friend N of 10 belongs to N if: C ⊆ S and |S| = |C| + s; the exponents satisfy ap = F (p)
+for fixed p and m(p) ≤ ap ≤ M (p) for free p; the constraint κ holds; and the invariant holds:
+every prime of S that is at most ℓ lies in C.
+For a friend belonging to N we write the primes of S \ C in increasing order as U1 < U2 <
+· · · < Us and their exponents as a1 , . . . , as . By the invariant, U1 > ℓ. The root node for a given
+k is ({5}, k − 1, 5, ∅, . . . ): every friend with ω(N ) = k belongs to it, since 5 is its least prime
+(Theorem W).
+
+3.2. The bounds attached to a node. For a node, let ap be F (p) if p is fixed and m(p)
+otherwise, and let
+                            
+                                 F (p)
+                                       
+                            I p            if p is fixed,
+                            
+                            
+                       I p = I pM (p)
+                                        
+                                            if p is free with an upper bound,
+                            
+                            sup(p)
+                            
+                                            otherwise.
+             EVERY FRIEND OF 10 HAS AT LEAST ELEVEN DISTINCT PRIME FACTORS                                   5
+
+Define
+                                                                         9/5
+                            I pap ,
+                      Y                          Y
+(3.1)        pmin =                     psup =          I p,     R=           ,     δ = R − 1.
+                      p∈C                         p∈C
+                                                                         psup
+
+For a friend N belonging to the node, write IC =
+                                                           Q             ap ) for the true contribution of the
+                                                               p∈C I(p
+known primes.
+Lemma 3.2. For a friend N belonging to a node,
+                                                                       s
+                                                               9
+                                                                          I Uiai .
+                                                                      Y         
+(3.2)                   pmin ≤ IC ≤ psup          and            = IC
+                                                               5      i=1
+
+Moreover R ≤ 45/31 < 2.
+Proof. By Lemma 2.1(iii), I(pa ) is increasing in a and below sup(p), so I(pap ) ≤ I(pap ) ≤ I p
+for each p ∈ C; multiply. The equation is (2.1) split into the known and the unknown primes.
+Since 5 ∈ C with exponent at least 2, psup ≥ I(52 ) = 31/25 (the other factors are greater or
+equal to 1), so R ≤ 59 · 31
+                         25
+                            = 45
+                              31 .                                                           □
+
+The number δ measures the gap the unknown primes must fill. A node is called almost tight
+when δ is very small.
+
+3.3. Rules and soundness.
+Definition 3.3 (Soundness rule). A rule replaces a node N by finitely many nodes N1 , . . . , Nt
+(possibly t = 0), its children. The rule is sound if every friend of 10 that belongs to N belongs
+to at least one child.
+Proposition 3.4. Suppose the certifier, starting from the root node for k, applies only sound
+rules, and every node it creates is eventually replaced (in particular every node with s = 0 is
+decided by an exact search, see Section 4). If the process ends with no node left, then no friend
+of 10 has exactly k distinct prime factors.
+Proof. Suppose N is a friend with ω(N ) = k. It belongs to the root. By soundness, whenever
+a node to which N belongs is replaced, N belongs to one of its children. So at every stage
+some node in the current set contains N , and the set is never empty.                    □
+
+If some node cannot be treated by any rule, the program records a refusal; a run with a refusal
+proves nothing. A rule that kills a node (replaces it by no children) is sound exactly when no
+friend belongs to that node.
+
+3.4. The index lemma.
+Lemma 3.5 (Index lemma). (a) For a friend belonging to a node,
+                                      s
+                                      Y                    9/5
+                                            sup(Ui ) >         ≥ R.
+                                      i=1
+                                                           IC
+                                                                                   Qj
+(b) Let j ≥ 1 and let 2 ≤ V1 ≤ V2 ≤ · · · ≤ Vj be integers with                      i=1 sup(Vi ) > ρ, where
+1 < ρ ≤ 2. Then
+                                               2j
+                                  V1 < 1 +         .
+                                             ρ−1
+6                                                FILIP FIFKA
+
+Proof. (a) By (3.2), i I(Uiai ) = 95 /IC , and I(Uiai ) < sup(Ui ) by Lemma 2.1(iii); the second
+                        Q
+
+inequality is IC ≤ psup .
+   (b) Since sup is decreasing (Lemma 2.1(iv)) and V1 is the smallest, each factor is at most
+sup(V1 ), so sup(V1 )j ≥ i sup(Vi ) > ρ. Put x = 1/(V1 − 1) > 0, so that sup(V1 ) = 1 + x.
+                          Q
+
+Using 1 + x ≤ ex we get ejx ≥ (1 + x)j > ρ, hence jx > ln ρ. For ρ > 1 we have ln ρ ≥
+1 − 1/ρ = (ρ − 1)/ρ (the inequality ln y ≥ 1 − 1/y holds for all y > 0), and ρ ≤ 2 gives
+(ρ − 1)/ρ ≥ (ρ − 1)/2. So jx > (ρ − 1)/2, that is, V1 − 1 = 1/x < 2j/(ρ − 1).                  □
+Remark 3.6. By Lemma 3.2, part (b) always applies with ρ = R and j = s, giving U1 < 1+2s/δ.
+This bound is finite, but very large when δ is small: that is the difficulty Blocks 7 and 8 address.
+
+                            4. The rules inherited from solitary10
+   We recall the rules of [7] (its “Blocks 3–6”). They are restated and proved in the review
+document distributed with the code; here we state what each one does and the fact it relies
+on. Below, ℓ′ denotes a prime (not the lower bound of a node).
+  (R1) Lower index bound. If s ≥ 1 and pmin ≥ 9/5, the node is empty, since every unknown
+       contributes a factor > 1 in (3.2).
+  (R2) Complete sets. If s = 0, the finitely many exponent vectors allowed by the closure rule
+       (R3) are tested exactly against (2.1).
+  (R3) Closure. For a fixed exponent F (p), the value σ(pF (p) ) is computed piece by piece by
+       (2.3) and factored (up to a size limit, 160 bits in our runs). By Lemma 2.2, each prime
+       factor outside C ∪ {3} is an unknown prime of S; it is pinned, that is, moved into C,
+       and s decreases by one. A pin u ≤ ℓ contradicts the invariant, so the node is empty.
+       A composite part that cannot be factored within the limit is an unfactored cofactor
+       (Section 6.6).
+  (R4) Budgets of 3 and 5. For ℓ′ ∈ {3, 5} the number ℓ′ − 1 has no odd divisor above 1, while
+       ordℓ′ (q) must divide the odd number aq + 1 whenever ℓ′ | σ(q aq ); so only primes q ≡ 1
+       (mod ℓ′ ) contribute, and for them vℓ′ (σ(q a )) = vℓ′ (a + 1) (lifting the exponent). By
+       (2.2),
+                       X                                  X
+                                  v3 (aq + 1) = 2,                   v5 (aq + 1) = a5 − 1,
+                   q∈S, q≡1 (3)                       q∈S, q≡1 (5)
+
+         and each power ℓ′j | aq + 1 requires its own primitive prime of Φℓ′j (q) in S (Corol-
+         lary 2.5).
+    (R5) Last unknown. If s = 1, some prime ℓ′ divides aU + 1, so Φℓ′ (U ) divides σ(N ); by
+         Lemma 2.3 its prime factors are ℓ′ (to theQpower at most 1) and primes ≡ 1 (mod ℓ′ ),
+         which must be known. So Φℓ′ (U ) = ℓ′ε q∈C, q≡1 (ℓ′ ) q eq , and since Φℓ′ is increasing,
+         each right-hand side gives at most one U . Once U or the eq are bounded there are
+         finitely many candidates.
+    (R6) Exponent bound (Thackeray [2], Corollary 6 and Proposition 9). See Proposition 4.1
+         below.
+    (R7) Exponent branching. A free exponent ap (even, greater or equal to m(p)) is replaced by
+         the children ap = m(p), m(p) + 2, . . . , A − 2 (fixed) and one tail child with m(p) := A.
+         This is a partition of the possible values, hence sound for every choice of A.
+    (R8) Listing the smallest unknown. If nothing else applies, the certifier creates, for each
+         prime q > ℓ, q ∈   / C, in increasing order, the child (C ∪ {q}, s − 1, q, . . . ) in which
+         q = U1 ; this is sound because no prime Q     of N lies strictly between ℓ and U1 . The
+         listing stops at the first q with psup sup(q) (the s − 1 next sups) ≤ 9/5; this quantity
+         decreases with q, so by Lemma 3.5(a) no later q can be U1 either.
+             EVERY FRIEND OF 10 HAS AT LEAST ELEVEN DISTINCT PRIME FACTORS                                        7
+
+   For the next statement we need some notation. Fix a prime r ∈ C (so r ≥ 5 is odd). Put
+P = C ∪ {3}. For j ≥ 1 let Wj be the number of primes t ∈ P , t ̸= r, with t ≡ 1 (mod rj ),
+                    (q)
+and for q ∈ C let Wj be the same number with q left out. For a sequence W = (Wj ) and an
+integer c ≥ 0 let
+                                  
+                 λ(W, c) = max v ≥ 0 : Wj + c ≥ v − j + 1 for all 1 ≤ j ≤ v .
+For an integer x prime to r let wr (x) = vr (xr−1 − 1) ≥ 1. For t ≥ 1 let
+                                       t−1
+                                  yr         mod rt ,
+                                                     
+            mt (r) =     min                                    ωr (L) = max{t ≥ 1 : mt (r) ≤ L}.
+                        2≤y≤r−1
+
+Note that m1 (r) = 2, so ωr (L) ≥ 1 for every L ≥ 2.
+Proposition 4.1 (Exponent bound, after Thackeray). Let r ∈ C be a free prime and let
+L1 , . . . , Ls be integers. Let c5 = 1 and cr = 0 for r ̸= 5, and
+                                               X                                   X
+                                                         vr σ(q F (q) ) +
+                                                                      
+                          A = cr +                                                       β(q)
+                                             q∈C fixed                        q∈C free
+                                                                                q̸=r
+                                             s
+                                             X                                 
+                                        +          ωr (Li ) + λ(W, s − 1) ,
+                                             i=1
+                                                            
+where, with λq = min λ(·, s), ⌊logr (M (q) + 1)⌋ (the second term only if q has an upper bound
+M (q)),
+                 
+                                     (q)                        if q ≡ 1 (mod r),
+                 λq computed with W
+                 
+                 
+        β(q) =     w (q) + λq computed with W
+                    r                                           if q ̸≡ 1 (mod r) and ordr (q) is odd,
+                 
+                 0
+                 
+                                                                if ordr (q) is even.
+Then every friend belonging to the node with Ui ≤ Li (1 ≤ i ≤ s) has ar ≤ A. (The bound
+holds friend by friend; it is not required that every friend of the node satisfies Ui ≤ Li .)
+Proof. Let N be such a friend.
+   Step 0: the valuation identity. By (2.2), vr (σ(N )) = ar − cr . Since σ(rar ) ≡ 1 (mod r) and
+σ is multiplicative,
+                                                          X
+                                                                  vr σ(q aq ) .
+                                                                               
+(4.1)                                   ar = cr +
+                                                      q∈S, q̸=r
+For a known prime with a fixed exponent the term is computed exactly. We need to bound the
+term of a free known prime q by β(q), and the term of each unknown Ui by ωr (Li )+λ(W, s−1).
+   Step 1: the valuation of one term. Let q ̸= r be a prime and a ≥ 2 even, and let e = ordr (q).
+Since σ(q a ) = (q a+1 − 1)/(q − 1) and r is odd, lifting the exponent gives:
+      • if q ≡ 1 (mod r): vr (q a+1 − 1) = vr (q − 1) + vr (a + 1), so vr (σ(q a )) = vr (a + 1);
+      • if e > 1 and e | a + 1: vr (q − 1) = 0 and vr (q a+1 − 1) = vr (q e − 1) + vr (a + 1)/e .
+                                                                                                  
+
+        Here vr (q e − 1) = wr (q) and vr ((a + 1)/e) = vr (a + 1), because e divides r − 1, which
+        is prime to r. So vr (σ(q a )) = wr (q) + vr (a + 1);
+      • if e > 1 and e ∤ a + 1: r ∤ q a+1 − 1 and vr (σ(q a )) = 0.
+The exponent a is even (Theorem W), so a + 1 is odd, and an even e never divides it: a prime
+q of even order modulo r contributes 0. In all cases
+                                                                          (
+              a                                                          1     if q ̸≡ 1 (mod r) and e is odd,
+(4.2)   vr σ(q )    ≤ ε(q) wr (q) + vr (a + 1),                 ε(q) =
+                                                                          0     otherwise,
+and the left-hand side is 0 when e is even.
+8                                             FILIP FIFKA
+
+   Step 2: the levels vr (a + 1). Let q ∈ S, q ̸= r, and j = vr (aq + 1). For 1 ≤ i ≤ j the number
+ri divides aq + 1, so Φri (q) divides σ(q aq ) by (2.3). By Lemma 2.4, Φri (q) has a prime factor
+ti with ordti (q) = ri ; hence ti ≡ 1 (mod ri ), the primes t1 , . . . , tj are distinct, none is q or r,
+and each lies in S ∪ {3} (Lemma 2.2). Fix i ≤ j. The j − i + 1 primes ti , . . . , tj are all ≡ 1
+                                                                                                    (q)
+(mod ri ). Those that are known lie in P \ {q, r}, so there are at most Wi of them (Wi if
+q ∈ C). The others are unknown primes different from q: at most s of them if q is known, at
+most s − 1 if q is itself unknown. Therefore j − i + 1 ≤ Wi + c for every i ≤ j, with c = s or
+s − 1, that is j ≤ λ(W, c). Moreover rj ≤ aq + 1 ≤ M (q) + 1 when q has an upper bound. This
+gives vr (aq + 1) ≤ λq for a free known prime and vr (ai + 1) ≤ λ(W, s − 1) for an unknown, and
+with (4.2) the bound β(q) for a free known prime.
+   Step 3: the term wr (U ) of an unknown. Let U be an unknown with U ≤ L. If ε(U ) = 0 there
+is nothing to prove, since ωr (L) ≥ 1. Otherwise U ̸≡ 1 (mod r); let t = wr (U ), so U r−1 ≡ 1
+(mod rt ). The congruence xr−1 ≡ 1 (mod rt ) has exactly r − 1 solutions modulo rt , one in
+                                             t−1
+each non-zero class modulo r, namely y r         mod rt for 1 ≤ y ≤ r − 1. Since U ̸≡ 1 (mod r),
+                             t
+the residue of U modulo r is one of those with y ≥ 2, so U ≥ mt (r), hence mt (r) ≤ L. The
+sequence mt (r) is non-decreasing in t, because a solution modulo rt+1 reduces to a solution
+modulo rt in the same class modulo r, and the residue can only grow. So t ≤ ωr (L).
+   Putting Steps 1–3 into (4.1) gives ar ≤ A.                                                           □
+This is essentially Corollary 6 and Proposition 9 of [2], with one change: Step 3 is applied to
+each unknown separately, so each unknown Ui may have its own bound Li , where [2] uses one
+bound for all. We use the method of [2, Corollary 6], but not its original statement. The primes
+counted in Step 2 are the primitive prime factors ti of Φri (q); they divide σ(N ), and Step 2
+places them in S ∪ {3} by Lemma 2.2 without any assumption on their size. The bounds Li are
+used only in Step 3, for the unknown prime factors of N . (In [2, Corollary 6] the hypothesis
+is stated for the prime factors q > r of n; it should be stated for every prime q > r, or for the
+prime factors q > r of σ(n), as H. R. Thackeray has confirmed. For a friend of 10 and r ≥ 5
+the three readings coincide, since the prime factors of σ(N ) = 9N/5 are those of N together
+with 3 < r.) Besides Theorem Z and Lemma 2.2 (Steps 0 and 2), the proof uses only that
+the exponents are even (Step 1) and that r is odd. Of the node it uses only C, s, the fixed
+exponents and the upper bounds M (q); it does not use the lower bound ℓ, the constraint κ or
+any index bound, so the bound holds at every node and for every choice of the Li . The bound
+holds for every r but the program uses it only for r ≤ 106 , because computing mt (r) costs time
+proportional to r. For larger r the rule is not applied. The bound is also tested against true
+values during the computation (Section 10).
+
+                               5. Block 7: almost tight nodes
+  Throughout this section, N is a node with s ≥ 1 and psup < 9/5 at which the listing (R8)
+would otherwise be used.
+5.1. Two thresholds.
+Definition 5.1.
+                 n                           o                    n                             o
+      B ′ = max B ≥ 2 : psup I(B 2 ) > 59 ,          Bmin = max U ≥ 2 : psup sup(U ) ≥ 95 .
+
+Both sets are defined through the functions B 7→ I(B 2 ) = 1 + 1/B + 1/B 2 and U 7→ sup(U ) =
+1 + 1/(U − 1), which are strictly decreasing for real B, U > 1 and tend to 1 (Lemma 2.1(iv)).
+Hence the left-hand sides psup I(B 2 ) and psup sup(U ) decrease to psup < 9/5, so both sets
+are bounded. They are non-empty, because 5 ∈ C gives psup ≥ I(52 ) = 31/25, so that
+             EVERY FRIEND OF 10 HAS AT LEAST ELEVEN DISTINCT PRIME FACTORS                           9
+
+psup I(22 ) = 47 psup > 95 and psup sup(2) = 2psup > 59 . Finally, since the left-hand sides decrease,
+the defining inequality holds for every 2 ≤ B ≤ B ′ and every 2 ≤ U ≤ Bmin .
+Lemma 5.2. Bmin = ⌊1 + 1/δ⌋, and B ′ ≤ Bmin .
+                                                           1
+Proof. psup sup(U ) ≥ 9/5 means sup(U ) ≥ R, that is 1 + U −1 ≥ 1 + δ, that is U ≤ 1 + 1/δ. For
+the second claim, I(B ) < sup(B) (Lemma 2.1(iv)), so psup I(B ′2 ) > 9/5 implies psup sup(B ′ ) >
+                      2
+
+9/5, hence B ′ ≤ Bmin .                                                                         □
+Since I(B 2 ) = 1 + 1/B + 1/B 2 and sup(B) = 1 + 1/B + 1/B 2 + 1/B 3 + · · · differ only by terms
+of order B −3 , the gap (B ′ , Bmin ] is tiny; in the census of k = 9 it was empty at every node.
+5.2. The split.
+Definition 5.3 (Constraint “hi”). The constraint κ = h, for an integer h, means: the smallest
+unknown prime satisfies U1 ≤ h.
+Rule 5.4 (Split). Replace N by the following children:
+  (a) N with the added constraint κ = B ′ ;
+  (b) for each prime q ∈ (B ′ , Bmin ], q ∈
+                                          / C, the child of (R8) in which U1 = q;
+   (c) N with ℓ replaced by Bmin .
+Soundness. Let N belong to N . Its smallest unknown U1 lies in exactly one of (ℓ, B ′ ], (B ′ , Bmin ]
+and (Bmin , ∞). In the first case N belongs to (a). In the second it belongs to the child (b)
+with q = U1 . In the third case every unknown exceeds Bmin , so every prime of S that is
+smaller or equal to Bmin is known: the invariant holds with ℓ = Bmin and N belongs to (c).
+The argument uses no property of B ′ and Bmin other than ℓ ≤ B ′ ≤ Bmin , so floating-point
+errors in computing them could only affect efficiency; the program nevertheless checks both
+thresholds exactly.                                                                                □
+A node that already carries a constraint. If N already carries κ = h (alone, or as part of a
+saturation constraint, Definition 6.4), every child of the split keeps it: (b) is listed only over
+(B ′ , min(h, Bmin )], child (c) is omitted when h ≤ Bmin , and the split is not applied at all when
+h ≤ B ′ . Intersecting each child with U1 ≤ h still covers every friend of N , since every such
+friend satisfies U1 ≤ h.
+5.3. The hi rule. The point of child (a) is that the constraint U1 ≤ B ′ gives a lower bound
+on the factor of U1 , which kills the child without listing U1 .
+Lemma 5.5 (Hi rule). Let N carry the constraint κ = h.
+   (i) Every friend belonging to N satisfies pmin I(h2 ) ≤ 9/5, with strict inequality if s ≥ 2.
+       Hence N is empty if pmin I(h2 ) > 9/5, or if pmin I(h2 ) = 9/5 and s ≥ 2, or if h ≤ ℓ.
+  (ii) Suppose a rule pins a set P of unknown primes. If no prime of P is smaller or equal
+       to h, the child may keep the constraint κ = h. If moreover P contains all s unknowns,
+       the child is empty.
+Proof. (i) Let N belong to N . Since a1 ≥ 2 and U1 ≤ h, Lemma 2.1(iii) and (iv) give
+I(U1a1 ) ≥ I(U12 ) ≥ I(h2 ). By (3.2),
+                        9
+                            = IC I(U1a1 )     I(Uiai ) ≥ pmin I(h2 )     I(Uiai ),
+                                          Y                          Y
+                        5                 i≥2                        i≥2
+
+and the last product is 1 if s = 1 and > 1 if s ≥ 2. If h ≤ ℓ then U1 ≤ h ≤ ℓ contradicts the
+invariant.
+10                                           FILIP FIFKA
+
+  (ii) The smallest unknown U1 satisfies U1 ≤ h. If no pinned prime is smaller or equal to
+h, then U1 ∈ / P , so U1 is still unknown in the child and is the smallest of the remaining
+unknowns; the constraint holds. If P contains all the unknowns, then U1 ∈ P and U1 ≤ h, a
+contradiction.                                                                            □
+In child (a), h = B ′ and, by definition of B ′ , psup I(B ′2 ) > 9/5. The certifier treats V = I(B ′2 )
+as an extra factor: it branches the free exponents (R7) and, in each tail, pmin grows. Because
+psup V > 9/5, there is room for pmin V to exceed 9/5, at which point Lemma 5.5(i) kills the
+node; exact children are treated by the closure. The range (ℓ, B ′ ], which contains almost all of
+the millions of candidates for U1 , is thus never listed.
+5.4. Branch (c) with two unknowns.
+Lemma 5.6. Let s = 2 and suppose every unknown exceeds Bmin . Write R = n/m in lowest
+terms. Then
+                             4
+                 U1 < 1 + =: L1           and      U2 < 1 + m U1 ≤ 1 + m L1 .
+                             δ
+Proof. The bound on U1 is Lemma 3.5(b) with j = 2, ρ = R, using part (a). Since U1 > Bmin ,
+the definition of Bmin gives psup sup(U1 ) < 9/5, that is sup(U1 ) < R. Put ρ2 = R/ sup(U1 ) > 1.
+By Lemma 3.5(a), sup(U1 ) sup(U2 ) > R, that is sup(U2 ) > ρ2 . Now
+                                          n U1 − 1   n(U1 − 1)
+                                   ρ2 =     ·      =
+                                          m   U1       mU1
+is a fraction > 1 with denominator mU1 , so ρ2 − 1 ≥ 1/(mU1 ) by Lemma 2.6. Finally
+sup(U2 ) > ρ2 means 1/(U2 − 1) > ρ2 − 1, that is U2 < 1 + 1/(ρ2 − 1) ≤ 1 + mU1 . □
+The program uses the weaker bound U2 < 1 + 2m L1 . So in branch (c) with s = 2 every
+unknown is bounded, and Proposition 4.1 bounds the exponent of every free prime r ≤ 106 of
+C.
+5.5. Narrowing.
+Lemma 5.7 (Narrowing). Let s = 2, and suppose the closure (R3) of the fixed exponents
+produced no pin and at least one unfactored cofactor c. Then both unknown primes divide c;
+in particular U1 | c.
+Proof. By Lemma 6.10 below, c has at least two distinct prime factors, all of them unknown
+primes of S. There are only two unknown primes, so they are exactly those factors.       □
+The listing (R8) then runs only over the prime factors of c below the stop, found by trial
+division, instead of over every prime.
+5.6. The safe chain and the band.
+Lemma 5.8 (Safe chain). Let s ≥ 3 and define η by
+                                                     9/5
+                                    1+η =                         .
+                                              psup sup(ℓ + 1) s−1
+If η > 0, then every unknown prime of every friend belonging to the node is < 1 + 1/η.
+Proof. All unknowns exceed ℓ, soQby Lemma 2.1(iv) each of U1 , . . . , Us−1 has sup(Ui ) ≤ sup(ℓ+
+1). Lemma 3.5(a) gives sup(Us ) i<s sup(Ui ) > R, hence sup(Us ) > R/ sup(ℓ + 1)s−1 = 1 + η,
+that is Us < 1 + 1/η. The other unknowns are smaller than Us .                                  □
+              EVERY FRIEND OF 10 HAS AT LEAST ELEVEN DISTINCT PRIME FACTORS                            11
+
+Let Tsafe be the least ℓ for which η > 0; it is about (s − 1)/δ. Branch (c) is cut into two sound
+children: “U1 ≤ Tsafe ” (constraint κ = Tsafe ) and “every unknown exceeds Tsafe ” (ℓ := Tsafe ).
+In the second, Lemma 5.8 bounds every unknown and Proposition 4.1 applies. What remains
+to be listed is the band
+                                     U1 ∈ (Bmin , Tsafe ]       (s ≥ 3),
+where the index alone does not bound U2 , . . . , Us . At k = 10 a band holds between 104 and
+108 primes.
+
+                                       6. Block 8: the band
+  Throughout this section, N is a node with s ≥ 2 unknowns (from Section 6.3 on, s ≥ 3)
+and psup < 9/5. The only exception is the lower lift (Rule 6.1), which the program applies at
+every node with s ≥ 1; its proof uses neither restriction.
+
+6.1. The lower lift.
+Rule 6.1 (Lower lift). Let B ′′ be the largest integer B with pmin I(B 2 ) ≥ 9/5 if s ≥ 2 (resp.
+pmin I(B 2 ) > 9/5 if s = 1), or B ′′ = ℓ if there is none. Replace ℓ by max(ℓ, B ′′ ).
+Soundness. Let N belong to N . As in the proof of Lemma 5.5(i), 9/5 ≥ pmin I(U12 ) i≥2 I(Uiai ),
+                                                                                           Q
+
+so pmin I(U12 ) < 9/5 if s ≥ 2 and pmin I(U12 ) ≤ 9/5 if s = 1. If some unknown prime were ≤ B ′′ ,
+then U1 ≤ B ′′ , and since I(B 2 ) decreases, pmin I(U12 ) ≥ pmin I(B ′′2 ), which is at least 9/5 (resp.
+strictly greater than 9/5): a contradiction. So every unknown exceeds B ′′ , every prime of S
+that is at most max(ℓ, B ′′ ) is known, and the invariant holds with the new value.                    □
+
+6.2. Deepening. Let T = ⌊1 + 2s/δ⌋, so that U1 ≤ T by Lemma 3.5(b) (if the node carries
+κ = h with h < T , the program uses T = h instead, which is also an upper bound for U1 ;
+everything below holds with either value), let nf be the number of free primes in C, and
+τ = 1/(nf T 3 ). Before the region step, the certifier applies exponent branching (R7) to the free
+prime with the largest ratio I p /I(pap ) until every free prime satisfies
+                                                Ip
+                                                     − 1 ≤ τ.
+                                              I pap
+Each step is an instance of (R7), so this is sound whatever τ is. Its effect is that pmin and
+psup agree to within a relative error of order T −3 , which is what makes the test of Section 6.5
+effective.
+
+6.3. The saturation dichotomy. For each p ∈ C choose a number xp ≥ I p ; the program
+takes xp = sup(p) when sup(p)/I p − 1 ≤ τ , and xp = I p otherwise (so xp = sup(p) for a free
+prime without an upper bound, and xp = I(pM (p) ) for a free prime with an upper bound M (p)
+far from sup(p)). Put
+                                                            9/5   n∗
+                   p∗ =                           R∗ =
+                          Y
+                                xp ≥ psup ,                     =    (lowest terms).
+                          p∈C
+                                                             p∗   m∗
+
+The purpose of p∗ is to keep the denominator m∗ small; replacing I p by the simple fraction
+p/(p − 1) removes the huge denominators of exact values I(pa ) with large a. If R∗ ≤ 1 the
+region step below is not used. Otherwise 1 < R∗ ≤ R < 2.
+12                                               FILIP FIFKA
+
+Definition 6.2 (The two regions). A friend belonging to N is saturated if
+                                           s−1
+                                                 sup(Ui ) ≥ R∗ ,
+                                           Y
+
+                                           i=1
+and unsaturated otherwise. In words: the s − 1 smallest unknown primes, at their largest
+possible contributions, already reach R∗ , so the largest unknown may be arbitrarily large.
+Lemma 6.3 (Bounds in the unsaturated region). Define L1 = T and, for 1 ≤ t ≤ s − 1,
+                                                                    t
+                                     Lt+1 = 1 + 2(s − t) m∗
+                                                                    Y
+                                                                          Li .
+                                                                    i=1
+Every unsaturated friend belonging to N satisfies Ui ≤ Li for 1 ≤ i ≤ s.
+Proof. Fix an unsaturated friend. First, U1 ≤ T = L1 by Lemma 3.5(b). We show, for
+1 ≤ t ≤ s − 1,
+                                                                        t
+                                                                    ∗
+                                                                        Y
+(6.1)                               Ut+1 < 1 + 2(s − t) m                     Ui ;
+                                                                        i=1
+since the right-hand side increases with U1 , . . . , Ut , induction on t then gives Ui ≤ Li .
+   Step 1: a ratio larger than one. Put
+                                                      R∗
+                                      Rt∗ = Qt                 .
+                                                i=1 sup(Ui )
+Each factor sup(Ui ) exceeds 1, so i≤t sup(Ui ) ≤ i≤s−1 sup(Ui ) < R∗ (the friend is unsatu-
+                                       Q                  Q
+
+rated). Hence Rt∗ > 1.
+   Step 2: how much larger. Since sup(U ) = U/(U − 1),
+                                         t
+                                     n∗ Y           n∗ i≤t (Ui − 1)
+                                                                 Q
+                                           Ui − 1
+                             Rt∗ =     ·          =                 ,
+                                     m∗ i=1 Ui        m∗ i≤t Ui
+                                                        Q
+
+a fraction larger than 1 with denominator D = m∗ i≤t Ui . By Lemma 2.6, Rt∗ − 1 ≥ 1/D.
+                                                             Q
+
+   Step 3: the remaining unknowns. By Lemma 3.5(a) and IC ≤ psup ≤ p∗ ,
+              s                                                                s
+                                  9/5   9/5
+                                            = R∗ ,                                   sup(Ui ) > Rt∗ .
+              Y                                                                Y
+                    sup(Ui ) >        ≥                        so
+              i=1
+                                  IC     p∗               i=t+1
+The s − t integers Ut+1 < · · · < Us and ρ = Rt , which satisfies 1 < ρ ≤ R∗ < 2, meet the
+                                              ∗
+
+hypotheses of Lemma 3.5(b) with j = s − t. Therefore
+                                             2(s − t)
+                             Ut+1 < 1 +               ≤ 1 + 2(s − t) D,
+                                             Rt∗ − 1
+which is (6.1).                                                                                         □
+6.4. The region step.
+Definition 6.4 (Saturation constraint). For an integer h, an integer k ≥ 2 and a rational
+ρ0 > 1, the constraint κ = [h, k, ρ0 ] means:
+                                                       k
+                                                       Y
+                                 U1 ≤ h     and              sup(Ui ) ≥ ρ0 .
+                                                       i=1
+It is used only when k = s − 1. Whenever a rule pins an unknown prime (so that the set
+of unknowns changes), the child drops the second part of the constraint, which is about the
+             EVERY FRIEND OF 10 HAS AT LEAST ELEVEN DISTINCT PRIME FACTORS                     13
+
+unknowns of the parent; the first part, U1 ≤ h, is kept as long as no pinned prime is smaller
+or equal to h (Lemma 5.5(ii)). Rules that pin nothing (exponent branching, deepening, the
+split of Rule 5.4, narrowing) pass the constraint on unchanged to every child; the split and
+narrowing list their children by Rule 6.6 below. Dropping a constraint, or a part of it, enlarges
+the set of friends belonging to a node, so it is always sound.
+Rule 6.5 (Region step). Let r ∈ C be a free prime with r ≤ 106 , and let A be the bound of
+Proposition 4.1 computed with the bounds L1 , . . . , Ls of Lemma 6.3. Replace N by:
+    • the children with ar fixed to each admissible even value in [m(r), A];
+    • one tail child with m(r) raised to the least admissible value strictly aboveA, carrying
+       the constraint [h, s − 1, R∗ ], where
+                                                                          
+                         h = min T, max U ≥ 2 : sup(U )s−1 > R∗
+                                               
+                                                                               .
+
+Soundness. The children partition the possible values of ar , so it suffices to show that every
+friend with ar > A satisfies the constraint. Such a friend cannot be unsaturated: if it were,
+then   Ui ≤ Li for all i by Lemma 6.3, and Proposition 4.1 would give ar ≤ A. So it is saturated:
+                    ∗
+   i<s sup(Ui ) ≥ R . Moreover, s − 1 ≥ 2 and U1 < U2 , so sup(U1 ) > sup(U2 ) and
+Q
+
+                                                   s−1
+                                                         sup(Ui ) ≥ R∗ ,
+                                                   Y
+                                         s−1
+                              sup(U1 )         >
+                                                   i=1
+
+which, sup being decreasing, means U1 ≤ max{U : sup(U )s−1 > R∗ }. Also U1 ≤ T . So U1 ≤ h.
+The number R∗ is a fixed rational, so the constraint stays true in every descendant with the
+same unknown primes.                                                                      □
+
+6.5. Listing under saturation. Let N carry the constraint [h, k, ρ0 ] with k = s − 1 ≥ 2. Its
+smallest unknown is listed, U1 = q for the primes q ∈ (ℓ, h], q ∈
+                                                                / C. For each q put
+                                                   ρ0
+                                      ρ = ρ(q) =        .
+                                                 sup(q)
+Dividing the constraint by sup(U1 ) = sup(q) gives, for every friend in the child U1 = q,
+                                         k
+                                         Y
+(6.2)                                          sup(Ui ) ≥ ρ.
+                                         i=2
+
+A prime q withQpmin I(q 2 ) ≥ 9/5 is skipped, because its child is empty: by Lemma 3.2,
+9/5 = IC I(q a1 ) i≥2 I(Uiai ) > pmin I(q 2 ), since a1 ≥ 2 and s ≥ 2. If ρ ≤ 1 the child gets no
+constraint (nothing is claimed). Otherwise:
+Rule 6.6 (Saturated listing). Assume ρ > 1.
+   (i) If k ≥ 3, let H = max{U ≥ 2 : sup(U )k−1 > ρ}. If H ≤ q the child is empty; otherwise
+       it carries the constraint [H, k − 1, ρ].
+  (ii) If k = 2 (that is, s = 3), let
+                                                j ρ k
+                                        H(q) =       .
+                                                 ρ−1
+        If H(q) ≤ q, or if
+                                                           9
+                                     pmin I(q 2 ) I H(q)2
+                                                            
+(6.3)                                                        ,  ≥
+                                                           5
+        the child is empty. Otherwise it carries the constraint κ = H(q) (Lemma 5.5).
+14                                         FILIP FIFKA
+
+Soundness. (i) In the child, the constrained unknowns are U2 < · · · < Uk , which are k − 1 ≥ 2
+integers. As in the proof of Rule 6.5, sup(U2 )k−1 > ki=2 sup(Ui ) ≥ ρ, so U2 ≤ H. Since
+                                                      Q
+
+U2 > U1 = q, the case H ≤ q is impossible. The new constraint [H, k − 1, ρ] is exactly (6.2)
+together with U2 ≤ H, where U2 is now the smallest unknown and k − 1 = (s − 1) − 1.
+   (ii) Here (6.2) reads sup(U2 ) ≥ ρ. Since ρ > 1,
+             U2                                                   ρ
+                   ≥ ρ ⇐⇒ U2 ≥ ρU2 − ρ ⇐⇒ U2 (ρ − 1) ≤ ρ ⇐⇒ U2 ≤     ,
+            U2 − 1                                               ρ−1
+so U2 ≤ H(q), and H(q) ≤ q is impossible as before. Now use (3.2) with the three unknowns
+q = U1 , U2 , U3 and bound each factor from below: IC ≥ pmin , I(q a1 ) ≥ I(q 2 ), I(U2a2 ) ≥
+I(U22 ) ≥ I(H(q)2 ) (Lemma 2.1), and I(U3a3 ) > 1. This gives
+                     9
+                       = IC I(q a1 ) I(U2a2 ) I(U3a3 ) > pmin I(q 2 ) I H(q)2 .
+                                                                             
+                     5
+So if (6.3) holds, no friend belongs to the child. The remaining constraint U2 ≤ H(q) is a hi
+constraint for the child, whose smallest unknown is U2 .                                   □
+Lemma 6.7 (Integer form of the test). Write ρ0 = n/m and pmin /(9/5) = a/b with positive
+integers, and put d = n(q − 1) − mq. Then ρ > 1 if and only if d > 0; in that case
+                                                j n(q − 1) k
+                                       H(q) =              ,
+                                                     d
+and (6.3) holds if and only if
+
+                   a (q 2 + q + 1) (H 2 + H + 1) ≥ b q 2 H 2      (H = H(q)).
+                    n(q−1)
+           n
+Proof. ρ = m · q−1
+                q =
+                                      d
+                      mq , so ρ − 1 = mq , which is positive if and only if d > 0, and then
+                                                                                  2     2
+ρ/(ρ−1) = n(q−1)/d. For the test, I(x2 ) = (x2 +x+1)/x2 , so (6.3) reads ab · (q +q+1)(H
+                                                                                    q2 H 2
+                                                                                           +H+1)
+                                                                                                 ≥
+                                     2
+1; multiply by the positive number bq H .2                                                       □
+Remark 6.8 (Why almost every q dies). To first order, with exponents 2, the constraint asks
+1/q + 1/U2 ≳ δ ∗ (with R∗ = 1 + δ ∗ ), while (3.2) asks 1/q + 1/U2 + 1/U3 ≲ δ, and after
+deepening δ and δ ∗ agree to within O(T −3 ). So U2 is squeezed into a window whose width is of
+the order of the third-order terms; (6.3) checks whether that window still contains an integer,
+and it almost never does. By Lemma 6.7 each test costs a few integer multiplications. In the
+certification run for k = 10, 5.16 × 109 candidates q were discarded in this way.
+6.6. Counting unfactored cofactors.
+Definition 6.9 (Unfactored cofactor). When the closure (R3) factors a piece Φd (p) of σ(pF (p) ),
+it removes the primes below 105 , the primes of C ∪ {3} and the primes pinned so far. If the
+remaining part c > 1 is composite, is not a prime power, and is too large to factor within the
+budget, c is called an unfactored cofactor.
+Lemma 6.10. An unfactored cofactor c has at least two distinct prime factors, and each of
+them is an unknown prime of S (an element of S \ C).
+Proof. A composite integer that is not a prime power has at least two distinct prime factors.
+Each prime factor of c divides σ(pF (p) ), so it lies in S ∪ {3} (Lemma 2.2); it is not 3 and not
+in C, since those primes were removed from c.                                                  □
+             EVERY FRIEND OF 10 HAS AT LEAST ELEVEN DISTINCT PRIME FACTORS                         15
+
+Rule 6.11 (Coprime cofactors). Let c1 , . . . , ct be the unfactored cofactors produced at a node,
+let P be the product of all primes pinned at that node, and let F ⊆ {c1 , . . . , ct } be a family of
+cofactors that are pairwise coprime and each coprime to P . If
+                                      #{pins} + 2 #F > s,
+the node is empty.
+Soundness. For a friend belonging to the node, the pins are distinct unknown primes. By
+Lemma 6.10, each c ∈ F contributes at least two distinct unknown primes; they are not pins
+(gcd(c, P ) = 1), and two different members of F share none (they are coprime). So N has at
+least #{pins} + 2#F distinct unknown primes, but it has exactly s.                       □
+The program applies the rule to a whole node (step 1 of the partition) and also, in the budget
+cases (R4), to the pins and cofactors of each single assignment of the budget. The proof is the
+same in both cases: only the pins and the cofactors of the set under consideration are used.
+Lemma 6.12Q(Tight family). If no prime was pinned and 2 #F = s, then every unknown
+prime divides c∈F c, and each c ∈ F has exactly two distinct prime factors.
+Proof. By the proof of Rule 6.11, the members of F contain at least 2#F = s distinct unknown
+primes. There are exactly s unknowns, so these are all of them, and no member can have a
+third distinct prime factor.                                                               □
+Lemma 6.12 extends narrowing (Lemma 5.7, which is the case s =Q2, #F = 1) to s = 4, 6, . . . :
+the smallest unknown is searched only among the prime factors of c∈F c below the index stop.
+
+                           7. A correction to the closure rule
+   The closure of [7], and our port of it, discarded a node when #{pins} + e > s, where e
+is twice the largest number of unfactored cofactors coming from a single known prime. A
+cofactor is stripped of the primes pinned before it is computed, but a prime pinned later, from
+the closure of another fixed exponent, may divide it. Its two “further” unknown primes then
+include that pin, and the count is too large.
+Proposition 7.1. The rule above is unsound. Let p3 = 1091, so that u = σ(p23 ) = 1191373 is
+prime, and let q1 = 50038757, so that σ(q12 ) = u · 2101673659 with 2101673659 prime. With
+a factoring budget below 52 bits and the fixed exponents processed in the order q1 , p3 , the node
+with C = {5, p3 , q1 }, F (q1 ) = F (p3 ) = 2 and s = 2 is discarded, although the two unknown
+primes needed, u and 2101673659, fit into s = 2.
+Proof. Processing q1 first, σ(q12 ) (of 52 bits) cannot be factored within the budget and becomes
+an unfactored cofactor: e = 2. Processing p3 next pins u. The rule counts 1 + 2 = 3 > 2.
+But the cofactor u · 2101673659 is divisible by the pin u, so only one further unknown prime
+is needed.                                                                                     □
+A planted target with this structure (Section 10) was indeed lost by the earlier program. The
+corrected rule is Rule 6.11 applied to the cofactors of each single prime, with P the product of
+all pins of the node. Its premise holds: the cofactors of one prime p come from different pieces
+Φd (p) and Φd′ (p), which by Lemma 2.3 share only primes dividing dd′ ; these are below 105 (in
+our runs d < 105 is enforced) and were removed, so the cofactors are pairwise coprime. The
+same correction is made in the budget cases (R4). With the real budget of 160 bits the faulty
+situation needs a coincidence between two unrelated cyclotomic values. The node counts for
+k ≤ 8 are identical before and after the correction, and for k = 9 the corrected program again
+16                                         FILIP FIFKA
+
+produces exactly 36,554,260 nodes, the count of the original run; so the gap did not affect any
+of the runs for k ≤ 9.
+
+
+                                     8. The computation
+   The long runs were made with PARI/GP 2.17.2 on a 12-thread machine with ECC memory;
+the tests of Section 10 and the smaller timings of Section 9 with PARI/GP 2.15.4 on a 2-thread
+machine (the searches for B = 1037 and 1038 ran on the 12-thread machine). The program is
+core/omega_k.gp with the driver experiments/certify_omega_k.gp. The top of the tree is
+cut into tasks that are run in parallel; a task exceeding a time limit is abandoned and expanded
+into smaller tasks, and every node is counted once. A run is accepted only if no task is pending
+or failed, no node is refused and no friend is found.
+
+
+         k               nodes remarks
+       1–7 1, 1, 3, 5, 7, 55, 459
+         8                26,222
+         9           36,554,260 1 h 28 min on 12 threads (Block 7 only)
+        10         157,210,962 11 h 23 min on 12 threads, 15 rounds (Blocks 7 and 8)
+                                Table 1. Size of the certified trees.
+
+
+   For k = 10 the settings are: cofactors up to 160 bits are factored; Φd (p) is evaluated for
+φ(d) ≤ 2000 and at most 4000 bits; the exponent bound is used for known primes below 106 ;
+Block 8 is applied to bands of more than 1000 primes. Before the certification run, a census
+run with the same rules (which records, instead of listing, any node whose listing exceeds
+104 primes) finished in 8 h 49 min on 12 threads with 149,823,612 nodes, no refusal and four
+recorded nodes, all with C = {5, 7, 11, 13, 29, 19531}, a5 = 6, s = 4 and a band of 16,690
+primes. These four nodes were then run separately and closed in 45 to 106 minutes each
+(1.0 to 4.1 million nodes, 8.1 × 108 discarded primes each). The certification run itself (same
+settings, with the primality policy of Section 8.1) finished after 15 rounds and 40,988 s with
+157,210,962 nodes, no pending or failed task, no refused node and no friend; 5.16 × 109 primes
+were discarded by the arithmetic test of Rule 6.6 and 8.1 × 106 listings were narrowed to the
+prime factors of cofactors. Rounds 9–14 each split the same few tasks again; they are pieces
+of the four heavy nodes above.
+
+8.1. Primality. A composite cofactor wrongly declared prime would create a false pin, so
+primality matters in one direction. Factorisations and multiplicative orders use proven primes.
+A cofactor of at most 400 bits is proved prime; a larger one is accepted if it passes the Baillie–
+PSW test and 20 rounds of Miller–Rabin with random bases, and is written to a list, to be
+proved separately. For k = 9 the list has 436 primes, and all of them are proved: 432 by the
+APRCL test (isprime), and the four largest (of about 5230, 6684, 7283 and 17512 bits; two
+of them are Φ125 (q)/1255 and Φ125 (q ′ )/5), which are beyond the practical range of APRCL,
+by the ECPP implementation of PARI/GP (primecert). The four ECPP certificates were
+checked with primecertisvalid and are distributed with the code, so they can be re-checked
+independently. For k = 10 the list has 4,328 primes of 401 to 3,596 bits, and all 4,328 are
+proved by the APRCL test. Thus the runs for k ≤ 10 rest on no unproved primality claim.
+             EVERY FRIEND OF 10 HAS AT LEAST ELEVEN DISTINCT PRIME FACTORS                      17
+
+8.2. Implementation notes. (i) In the “last unknown” rule (R5), a prime ℓ′ | r − 1 of tens
+of millions makes Φℓ′ (Umax ) a number of nearly 109 bits. For such ℓ′ the solutions U are found
+by scanning the primes U of the (short) admissible interval and computing vq (Φℓ′ (U )) modulo
+                                                      ′
+powers of q, with the size comparison Φℓ′ (U ) > U ℓ −1 . (ii) The time limit of a task is tested
+between nodes and, inside a saturated listing, every 8192 listed primes. The partial results of
+an abandoned task are discarded and the task is expanded again from its nodes, so where the
+limit is tested does not affect soundness. (iii) Narrowing needs every prime factor of a cofactor
+c below the index stop D. These are found with PARI’s factor(c,D), which returns all prime
+factors of c below D (we checked this against trial division, also for D > 232 ).
+
+                         9. A lower bound for the least friend
+9.1. The bounded search. The project [7] contains an exhaustive bounded search. For a
+bound  B and a number k of distinct primes, it enumerates the sets S of k primes with  min S = 5
+and p∈S p ≤ B, and for each set the exponent vectors (ap ) (even, ap ≥ 2) with p∈S pap ≤ B
+            2
+     Q                                                                              Q
+
+(the cyclotomic closure is not used in this search); it prunes with exact index bounds as in
+Section 3, and tests every remaining vector, called a signature, against σ(N )/N = 9/5. Since
+                                                                  2
+every exponent is at least 2, a friend N satisfies N ≥
+                                                           Q
+                                                             p∈S p , so only finitely many k can
+occur below B. Starting that search at k = 10 (Thackeray’s bound), [7] reports that the least
+friend of 10 exceeds 1032 .
+   Theorem 1.1 alone gives only N ≥ (5 · 7 · · · 41)2 ≈ 2.6 × 1027 . But the case k = 10 is by far
+the largest part of the bounded search, and without it the search reaches much further.
+Corollary 9.1. A friend of 10 is larger than 1038 .
+Proof. Let N be a friend of 10 and k = ω(N ). By Theorem 1.1, k ≥ 11.
+   Large k. The product of the 15 smallest primes greater or equal to 5 is approximately
+1.03 × 1041 > 1038 . Since every exponent of N is at least 2 and its primes are at least the k
+smallest primes greater or equal to 5, a friend with k ≥ 15 is larger than 1038 .
+   11 ≤ k ≤ 14. The bounded search for B = 1038 finds no friend for k = 11, 12, 13, 14. It
+visits 9,632,870,504, 17,633,755, 338 and 5 nodes and tests 9,843,884,172, 10,534,449, 0 and 0
+signatures respectively, 9,854,418,621 signatures in all, in 36,520 s on 12 threads (36,439 s of
+it at k = 11). (For k = 14 the search is needed: (5 · 7 · · · 53)2 ≈ 2.95 × 1037 < 1038 .)    □
+
+
+                             B signatures tested, k ≥ 11         time
+                           1032                  3,633     0.2 s
+                           1033                139,674     2.7 s
+                           1034              2,312,042      35 s
+                           1035             25,035,001     304 s
+                           1037          1,544,940,705 6,147 s
+                           1038          9,854,418,621 36,520 s
+                           Table 2. Bounded search above ω = 10.
+
+
+
+                    10. Verification, and what the results rest on
+   The following checks are verified during the computation to ensure a wrong rule never
+eliminates a node that could have contained a valid friend.
+18                                        FILIP FIFKA
+
+     • Bound tests for the exponent bound of Proposition 4.1. Every integer N satisfies
+       σ(N )/N = τ for its own τ = σ(N )/N , and the bound and its proof hold for such a
+       target, with the primes of the numerator of τ in place of 3. So for an arbitrary N with
+       even exponents, a prime r | N , an arbitrary split of the other primes of N into known
+       (fixed, free, or free with an upper bound) and unknown ones, and Li = Ui , the program
+       must return A ≥ ar . This holds in all of about 58,000 random instances: 28,192 with
+       several open terms, 28,236 with a single open term, and 1,170 with unknowns of very
+       different Wieferich levels, which test the separate bounds Li . In more than a quarter
+       of them the bound is attained (A = ar ), so the test is not trivially satisfied. Of twelve
+       deliberately wrong variants of the bound, nine are detected by this test; the other three
+       each remove one unknown prime from the count in Step 2 of the proof, an error that
+       the slack of the unknown’s own term hides, and they are not detected by it.
+     • Planted targets. For a number N0 of the right shape, the program is run with the
+       target I(N0 ) in place of 9/5 and a target-independent subset of the rules; it must find
+       N0 exactly once. This is done for targets with three and four unknown primes in and
+       above the band, with free exponents, at nodes carrying a saturation constraint, and
+       for the configurations of Sections 5–7.
+     • Lemma checks against brute force or an independent computation (43 checks for Block 8,
+       45 for the earlier blocks).
+     • Mutation tests. 21 deliberately unsound edits of Block 8 and of the corrected closure
+       are all detected; 7 of them only by lemma checks, since no planted target reaches the
+       tail of a region step (it would need an exponent beyond the bound A of Rule 6.5, hence
+       an unfactorable target).
+     • Adversarial review. Five separate reviews were carried out by fresh instances of an AI
+       system, each given the code and this paper and asked to find a configuration that a
+       rule discards although it contains a solution: Block 7, Block 8, the closure and cofactor
+       rules with the correction of Section 7, the bounded search of Section 9, and arithmetic
+       exactness together with the handling of tasks, checkpoints and errors. They found no
+       soundness error. They found a number of places where the text did not describe the
+       program exactly, all corrected in this version, and they added differential tests: the
+       saturated listing, the deepening and the lower lift against reference implementations
+       written from the statements here (several thousand random cases), planted targets on
+       the boundaries of the constraints, brute-force checks of step 1 of the partition and of
+       the budget cases on 729 and 472 random configurations, and 1,560 comparisons of the
+       bounded search with an independent brute force. That brute force alone also settles
+       k = 13 and k = 14 for B = 1038 .
+
+
+                                     Code availability
+   The complete PARI/GP source of the certifier and of the bounded search, the test suites
+(planted targets, lemma checks and mutation tests), the notes containing the proofs of Blocks 7
+and 8, and the ECPP certificates of Section 8.1 are available as a single archive at
+                 http://elliptic.group/files/solitary10-gp.tar.bz2
+with SHA-256 checksum
+           3b6e24d0ad87ad304a9bec8afad30480143d536dd27b2bb2220329d1cdf30701
+The README.md file in the archive gives the exact commands for every run reported in Sec-
+tions 8–9.
+               EVERY FRIEND OF 10 HAS AT LEAST ELEVEN DISTINCT PRIME FACTORS                                 19
+
+                                         Use of an AI system
+  The PARI/GP port, Blocks 7 and 8, their proofs, the tests and this paper were produced
+with the help of an AI system in an extended collaboration with the author.
+
+                                          Acknowledgements
+   This work builds directly on the solitary10 project of Caio Comitre Rossi and on the
+results of Ward and Thackeray. We thank H. R. Thackeray for correspondence about this
+work and in particular for confirming the correction to the hypothesis of Corollary 6 of [2]
+discussed after Proposition 4.1.
+
+                                                References
+[1] J. Ward, Does ten have a friend?, Int. J. Math. Comput. Sci. 3 (2008), 153–158; arXiv:0806.1001.
+[2] H. (M.) R. Thackeray, Each friend of 10 has at least 10 nonidentical prime factors, Indag. Math. 35 (2024),
+    no. 3, 595–607; arXiv:2310.15900.
+[3] T. Chatterjee, S. Mandal and S. Mandal, A note on necessary conditions for a friend of 10, arXiv:2404.00624.
+[4] T. Chatterjee, S. Mandal and S. Mandal, On characterizing potential friends of 20, arXiv:2409.04451.
+[5] S. Mandal, Prime divisors of 10’s friends: a generalization of prior bounds, arXiv:2412.02701.
+[6] S. Mandal, Exploring the relationships between the divisors of friends of 10, arXiv:2504.08295.
+[7] C. Comitre Rossi, solitary10, software, https://github.com/caioross/solitary10, commit f4ac551.
+[8] K. Zsigmondy, Zur Theorie der Potenzreste, Monatsh. Math. Phys. 3 (1892), 265–284.
+[9] The PARI Group, PARI/GP version 2.17.2, Univ. Bordeaux, https://pari.math.u-bordeaux.fr/.
+   Email address: filip.fifka@gmail.com
+
