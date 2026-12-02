@@ -139,5 +139,5 @@ Suíte da Etapa 1 (`run_all.py`): **6/6 OK em 360,6 s** (2026-12-02) — `test_c
 
 - [x] Suíte completa limpa: 6/6 OK (360,6 s, 2026-12-02).
 - [ ] Decisão do Dan: reiniciar o lado (b) (~15–17 h) e/ou a re-execução da família.
-- [ ] (Follow-up, fora do escopo) Corrigir o `break` de `_resolver_U_por_alvo` e re-rodar os plantados.
+- [x] (Follow-up) Corrigir o `break` de `_resolver_U_por_alvo` e re-rodar os plantados — **FEITO 2026-12-02**: `if v < alvo: break` → `if v > alvo: break` (uma linha, `cert.py`); teste de regressão nº 9 em `testes/test_cert.py` (Ipa(7,4)→7, Ipa(11,6)→11, Ipa(7,2)→7, alvo impossível→None); suíte re-rodada (ver relatório de entrega).
 - [ ] (Follow-up) Checkpoint no lado (b), para não perder ~2 h se a máquina cair de novo.

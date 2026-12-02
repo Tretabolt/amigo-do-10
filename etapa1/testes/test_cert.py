@@ -14,7 +14,7 @@ from fractions import Fraction
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0].rsplit("/", 1)[0])
 from nucleo import TARGET, Ipa, sup, primes_upto, No, is_prime
-from cert import certifica, Estatisticas
+from cert import certifica, Estatisticas, _resolver_U_por_alvo
 
 
 def rodar(no):
@@ -295,6 +295,21 @@ check(sorted(est_list.amigos) == sorted(est_enum.amigos)
       and len(est_list.recusas) == 0 and len(est_enum.recusas) == 0,
       f"8b: listagem={est_list.amigos}/{len(est_list.recusas)} "
       f"enum={est_enum.amigos}/{len(est_enum.recusas)}")
+
+# 9. Regressao do break invertido em _resolver_U_por_alvo (02/12/2026):
+# I(U^a) CRESCE com a, entao o laco so pode parar quando v > alvo.
+# O codigo antigo tinha `if v < alvo: break` e so funcionava com a=2,
+# perdendo amigos cujo primo resolvido tem expoente > 2 (falso negativo
+# no papel 1 de _tentar_um_fixo). Verificado: antes do conserto devolvia
+# None nos dois primeiros casos; depois, 7 e 11.
+check(_resolver_U_por_alvo(Ipa(7, 4), 5, 100, None) == 7,
+      "9: _resolver_U_por_alvo(Ipa(7,4)) deveria ser 7 (a=4)")
+check(_resolver_U_por_alvo(Ipa(11, 6), 5, 100, None) == 11,
+      "9: _resolver_U_por_alvo(Ipa(11,6)) deveria ser 11 (a=6)")
+check(_resolver_U_por_alvo(Ipa(7, 2), 5, 100, None) == 7,
+      "9: _resolver_U_por_alvo(Ipa(7,2)) deveria ser 7 (a=2)")
+check(_resolver_U_por_alvo(Fraction(1, 1), 5, 100, None) is None,
+      "9: alvo impossivel deveria devolver None")
 
 print(f"test_cert: {'OK' if not falhas else f'{len(falhas)} FALHAS'}")
 sys.exit(1 if falhas else 0)

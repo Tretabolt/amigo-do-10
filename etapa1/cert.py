@@ -712,8 +712,8 @@ def _resolver_U_por_alvo(alvo, lo_U, topo, hi):
             v = Ipa(U, a)
             if v == alvo:
                 return U
-            if v < alvo:
-                break  # a maior so diminui I(U^a)? nao: I cresce com a.
+            if v > alvo:
+                break  # I(U^a) cresce com a: passou do alvo, nenhum a maior serve.
             a += 2
         # I(U^a) cresce com a; se I(U^2) > alvo, nenhum a serve.
         if Ipa(U, 2) > alvo:
