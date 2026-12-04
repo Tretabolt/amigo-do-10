@@ -135,3 +135,41 @@ Causa comum dos furos: a maquinaria da banda (`aprofundar`/`passo_regiao`/`lista
 3. **Risco registrado (não investigado):** a superestimativa de `omega_r` quando o scan é indeterminado — `max(40, 2+log_r(L))` — **não é um teto provado**. A Etapa 0 mostrou omega_r(7, 6,6·10⁴⁹) = 63 > 2+log₇(6,6·10⁴⁹) ≈ 60. Para r pequeno o scan é sempre exato (nunca cai nesse ramo); para r grande, o ramo é atingido e o teto pode ficar **abaixo** do valor verdadeiro — o que, no DFS s=2 (onde o teto limita os expoentes enumerados), poderia perder um amigo. Os plantados passam, mas a prova de que esse ramo é seguro para r grande **não existe**. Antes de usar a Etapa 1 como base para ω ≥ 11, esse ramo precisa de uma prova ou de um teto provado (ex.: scan exato com orçamento maior, ou teto via m_t computado exatamente para os (r, t) relevantes).
 4. **M4 e M5 (mutações não detectadas):** a suíte precisa de cobertura da banda — um teste que rode `aprofundar` e `listagem_saturada` num nó sintético pequeno, e um teste do `omega_r` com τ alterado.
 5. **O lado (b) está rodando** (log `/tmp/lado_b5.log`, pid 1787). Se terminar, as contagens (q_listados, q_mortos_teste, q_sobrevivem, amigos, recusas) completam este relatório. Se for interrompido, recomeça do zero (o cálculo é determinístico; não há checkpoint).
+
+## 10. Fechamento — Etapa 1 completa (2026-12-04 01:19 -03)
+
+**Resultado: critério de saída atendido.** O nó residual e a família fecharam com zero amigos e zero recusas. Etiqueta: VERIFIED-NUMERICALLY (corridas completas, aritmética exata; escopo: estes nós — não é uma prova de ω ≥ 11).
+
+### Lado (b) — fechado 2026-12-03 18:42 -03
+
+- `lado (b) TOTAL 6516.8s` — 71.838 nós, amigos `[]`, recusas `0`.
+- Checkpoint: 1.376 unidades em `lado-b-2026-12-02-reinicio.checkpoint.jsonl`.
+- Contagens: mortos_sup 12, mortos_55i 0, mortos_hi 20.241, mortos_fecho 28.728, pins 99, cofatores 120.752, splits 0, aprofundamentos 45, ramos_exatos_aprof 54, regiões 39.
+
+### Família — fechada 2026-12-04 01:19 -03
+
+- `familia lado (a): fim (7307.7s)` — 364.962 nós, amigos `[]`, recusas `0`. Checkpoint 6/6.
+- Totais: mortos_R1 0, mortos_sup 88, mortos_55i 20, mortos_hi 147.833, mortos_fecho 156.058.
+
+| Nó (7º primo) | Tempo | Nós | Amigos | Recusas |
+|---|---|---|---|---|
+| 52363 | — * | 70.544 | [] | [] |
+| 52369 | 6.260,7 s | 66.907 | [] | [] |
+| 52379 | 5.292,3 s | 61.680 | [] | [] |
+| 52387 | 5.735,9 s | 59.953 | [] | [] |
+| 52391 | 6.200,5 s | 70.291 | [] | [] |
+| 52433 | 1.107,0 s | 35.587 | [] | [] |
+
+* 52363 fechou no segmento das 11:04 de 03/12; o tempo dele está no log anterior — este log só guarda o acumulado (70.544 nós ao iniciar 52369).
+
+### O que destravou o fechamento (depois da §9)
+
+1. **Teto de omega_r provado** — o risco da §9.3 foi fechado: teto provado U = Φ(r)·(⌊log_r(L+1)⌋+1) + valores exatos por Hensel lifting (casos de crash: 1010 no lado (b), 1011 na família). A alegação antiga omega_r(7, 6,6·10⁴⁹) = 63 estava errada; o valor verdadeiro é 59.
+2. **Break invertido** — `_resolver_U_por_alvo` em cert.py: `if v < alvo: break` → `if v > alvo: break` (commit 7143b88c). Sem o fix, amigos com expoente > 2 no primo resolvido seriam perdidos.
+3. **Recusa da família (§9.2) resolvida como bug de roteamento, não lacuna matemática** — o nó recusante era o filho_c do split, herdando hi = 102507527 do residual; roteado para a maquinaria da banda com o predicado `_banda_sem_55i` e listagem limitada.
+4. **Checkpoint + supervisor de reinício automático** — as corridas sobreviveram a 9 reboots da VM em 2 dias; os reboots 7, 8 e 9 foram relançados sozinhos pelo supervisor (setsid + caminho absoluto + PPID 1), sem nada perdido. A M4/M5 da §9.4 foram fechadas pelo Bloco 1 (cobertura de banda na suíte, 9/9).
+
+### O que isto significa
+
+- O desenho da Etapa 1 se sustenta: a maquinaria da banda (aprofundar / passo de região / listagem saturada) fecha os nós, e os plantados continuam todos encontrados (suíte da Etapa 1 6/6 após o fix do break; suíte do Bloco 1 9/9).
+- Próximo passo, por decisão do Dan: Etapa 2 (censo) conforme o plano, ou Bloco 2 conforme a §5 de `PHASE_1.md`. Nada avançado sem o ok dele.
